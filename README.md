@@ -35,8 +35,8 @@ Plus: navigation drawer, 4-point calibration wizard, TDOA event inspector with C
 
 ```bash
 # Clone the repository
-git clone https://github.com/YOUR_USERNAME/tapcanvas-acoustic-interface.git
-cd tapcanvas-acoustic-interface
+git clone https://github.com/cbotrtx/TapCanvas-Prototype2.git
+cd TapCanvas-Prototype2
 
 # Install dependencies
 npm install
