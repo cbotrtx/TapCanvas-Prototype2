@@ -73,11 +73,23 @@ const KEYS = [
   ]},
 ]
 
+const KEY_DEFS = {}
+const KEY_BY_CHAR = {}
+KEYS.forEach((row) => {
+  row.keys.forEach((entry) => {
+    KEY_DEFS[entry.key] = entry
+    if (entry.key.length === 1) KEY_BY_CHAR[entry.key] = entry
+    if (entry.shift) KEY_BY_CHAR[entry.shift] = entry
+  })
+})
+
 export default function KeyboardModule() {
   const [textBuffer, setTextBuffer] = useState('')
   const [coord, setCoord] = useState('X: 342, Y: 184')
   const [confidence, setConfidence] = useState('98.4%')
   const [activeKey, setActiveKey] = useState(null)
+  const [shiftActive, setShiftActive] = useState(false)
+  const [capsLock, setCapsLock] = useState(false)
 
   useEffect(() => {
     audioEngine.init()
@@ -100,8 +112,47 @@ export default function KeyboardModule() {
     setConfidence(`${randConf}%`)
   }, [])
 
-  const handleKeyTrigger = useCallback((keyVal, element = null) => {
+  const resolveChar = useCallback((keyVal, shift) => {
+    const isLetter = keyVal.length === 1 && /[a-z]/i.test(keyVal)
+    if (isLetter) {
+      const upper = capsLock ? !shift : shift
+      return upper ? keyVal.toUpperCase() : keyVal.toLowerCase()
+    }
+    const def = KEY_DEFS[keyVal]
+    if (def?.shift && shift) return def.shift
+    return keyVal
+  }, [capsLock])
+
+  const handleKeyTrigger = useCallback((keyVal, element = null, { fromPhysical = false, char = null } = {}) => {
     audioEngine.playTapChirp(600 + Math.random() * 120, 0.035)
+
+    if (keyVal === 'Shift') {
+      if (!fromPhysical) setShiftActive((p) => !p)
+      if (element) {
+        setActiveKey(keyVal)
+        setTimeout(() => setActiveKey(null), 120)
+      }
+      return
+    }
+
+    if (keyVal === 'CapsLock') {
+      setCapsLock((p) => !p)
+      if (element) {
+        setActiveKey(keyVal)
+        setTimeout(() => setActiveKey(null), 120)
+      }
+      return
+    }
+
+    if (keyVal === 'Control' || keyVal === 'Alt' || keyVal === 'ContextMenu') {
+      if (element) {
+        setActiveKey(keyVal)
+        setTimeout(() => setActiveKey(null), 120)
+      }
+      return
+    }
+
+    const streamChar = fromPhysical ? (char ?? keyVal) : resolveChar(keyVal, shiftActive)
 
     setTextBuffer((prev) => {
       let next = prev
@@ -109,15 +160,19 @@ export default function KeyboardModule() {
       else if (keyVal === 'Enter') next += ' \n'
       else if (keyVal === 'Tab') next += '   '
       else if (keyVal === 'Escape') next = ''
-      else if (keyVal.length === 1) next += keyVal
+      else if (streamChar.length === 1) next += streamChar
       return next
     })
+
+    if (!fromPhysical && shiftActive && keyVal.length === 1) {
+      setShiftActive(false)
+    }
 
     if (element) {
       setActiveKey(keyVal)
       setTimeout(() => setActiveKey(null), 120)
     }
-  }, [])
+  }, [resolveChar, shiftActive])
 
   const handleKeyClick = useCallback((e, keyVal) => {
     const keyEl = e.currentTarget
@@ -130,6 +185,12 @@ export default function KeyboardModule() {
   }, [spawnRipple, handleKeyTrigger, recordEvent])
 
   const handleKeyDown = useCallback((e) => {
+    if (e.key === 'Shift' || e.key === 'CapsLock') {
+      if (e.key === 'CapsLock' && !e.repeat) setCapsLock((p) => !p)
+      return
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+
     const keyMap = {
       ' ': ' ',
       Escape: 'Escape',
@@ -137,12 +198,19 @@ export default function KeyboardModule() {
       Enter: 'Enter',
       Tab: 'Tab',
     }
-    const keyVal = keyMap[e.key] || e.key
-    const matchedBtn = document.querySelector(`.keycap[data-key="${keyVal}"]`)
+    let keyVal = keyMap[e.key]
+    if (!keyVal && e.key.length === 1) {
+      const def = KEY_DEFS[e.key.toLowerCase()] || KEY_BY_CHAR[e.key] || KEY_DEFS[e.key]
+      if (def) keyVal = def.key
+    }
+    if (!keyVal) return
+
+    const matchedBtn = Array.from(document.querySelectorAll('.keycap')).find((b) => b.dataset.key === keyVal)
     if (matchedBtn) {
       const rect = matchedBtn.getBoundingClientRect()
       spawnRipple(rect.left + rect.width / 2, rect.top + rect.height / 2)
-      handleKeyTrigger(e.key, matchedBtn)
+      e.preventDefault()
+      handleKeyTrigger(keyVal, matchedBtn, { fromPhysical: true, char: e.key.length === 1 ? e.key : null })
       recordEvent(e.key, Math.round(rect.left), Math.round(rect.top))
     }
   }, [spawnRipple, handleKeyTrigger, recordEvent])
@@ -177,19 +245,30 @@ export default function KeyboardModule() {
             <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
           </div>
 
-          <div className="grid gap-1.5 sm:gap-2 text-[11px] sm:text-xs select-none font-sans font-medium pt-3 pb-1">
+          <div className="grid gap-1.5 text-[11px] sm:text-xs select-none font-sans font-medium pt-4 pb-2">
             {KEYS.map((row, rIdx) => (
-              <div key={rIdx} className="flex space-x-1 sm:space-x-1.5 w-full">
+              <div key={rIdx} className="flex gap-1.5 w-full">
                 {row.keys.map((key, kIdx) => {
                   const isEnter = activeKey === key.key && key.enter
                   const isActive = activeKey === key.key && !key.enter
+                  const isPersistentMod = (key.key === 'Shift' && shiftActive) || (key.key === 'CapsLock' && capsLock)
                   const baseCls = key.enter ? 'keycap keycap-enter' : 'keycap'
-                  const activeCls = key.enter ? (isEnter ? 'active-key' : '') : (isActive ? 'active-key' : '')
-                  const wCls = key.wide ? 'w-16 sm:w-24' : key.spacebar ? 'flex-1' : `w-${Math.round(key.span * 11)} sm:w-${Math.round(key.span * 14)}`
+                  const activeCls = key.enter ? (isEnter ? 'active-key' : '') : (isActive || isPersistentMod ? 'active-key' : '')
+                  const labelCls = key.enter
+                    ? 'font-semibold'
+                    : key.spacebar
+                      ? 'text-slate-500'
+                      : key.label.length > 1
+                        ? 'text-[10px] sm:text-xs'
+                        : 'text-[11px] sm:text-xs'
                   return (
                     <button
                       key={kIdx}
-                      className={`${baseCls} ${activeCls} ${wCls} h-11 sm:h-12 rounded-xl flex items-center justify-center ${key.enter ? 'font-semibold' : key.spacebar ? 'text-slate-500 text-xs' : 'font-normal'}`}
+                      className={`${baseCls} ${activeCls} relative h-10 sm:h-11 min-w-0 px-1 rounded-lg sm:rounded-xl flex items-center justify-center ${labelCls}`}
+                      style={{
+                        flexGrow: key.span,
+                        flexBasis: 0,
+                      }}
                       data-key={key.key}
                       onPointerDown={(e) => handleKeyClick(e, key.key)}
                     >
@@ -198,10 +277,10 @@ export default function KeyboardModule() {
                           <path d="M4 6h16M4 12h16m-7 6h7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path>
                         </svg>
                       ) : key.shift ? (
-                        <>
-                          <span className="text-[10px] opacity-75">{key.shift}</span>
+                        <span className="flex items-center gap-[1px]">
+                          <span className="opacity-60">{key.shift}</span>
                           <span>{key.label}</span>
-                        </>
+                        </span>
                       ) : (
                         key.label
                       )}

@@ -24,9 +24,9 @@ export default {
         mono: ['JetBrains Mono', 'Fira Code', 'Menlo', 'monospace'],
       },
       boxShadow: {
-        'glow-sm': '0 0 15px rgba(52, 211, 153, 0.25)',
-        'glow-md': '0 0 30px rgba(52, 211, 153, 0.35)',
-        'glow-lg': '0 0 50px rgba(16, 185, 129, 0.45)',
+        'glow-sm': '0 1px 3px rgba(0, 0, 0, 0.3)',
+        'glow-md': '0 6px 18px rgba(0, 0, 0, 0.35)',
+        'glow-lg': '0 12px 32px rgba(0, 0, 0, 0.4)',
       },
       animation: {
         'spin-slow': 'spin 12s linear infinite',

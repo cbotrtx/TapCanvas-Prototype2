@@ -32,8 +32,8 @@ export default function App() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [calibOpen, setCalibOpen] = useState(false)
   const [logOpen, setLogOpen] = useState(false)
-  const [demoActive, setDemoActive] = useState(true)
-  const [streamLabel, setStreamLabel] = useState('Sim Feed: ON')
+  const [demoActive, setDemoActive] = useState(false)
+  const [streamLabel, setStreamLabel] = useState('Sim Feed: OFF')
   const [hardwareStatus, setHardwareStatus] = useState('ESP32 (Simulated)')
   const [latency, setLatency] = useState('4.2 ms')
 
@@ -59,7 +59,6 @@ export default function App() {
         const randomX = Math.round(rect.left + 50 + Math.random() * (rect.width - 100))
         const randomY = Math.round(rect.top + 30 + Math.random() * (rect.height - 60))
         spawnRipple(randomX, randomY)
-        audioEngine.playTapChirp(700 + Math.random() * 200, 0.02)
       }, 3400)
     } else {
       clearInterval(demoIntervalRef.current)
@@ -122,8 +121,8 @@ export default function App() {
 
         <div className="flex flex-col items-center text-center cursor-pointer select-none" id="brandHeader" title="TapCanvas Interface" onClick={openDrawer}>
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight flex items-center">
-            <span className="text-white drop-shadow-[0_2px_8px_rgba(255,255,255,0.4)]">Tap</span>
-            <span className="text-emerald-400 drop-shadow-[0_0_24px_rgba(52,211,153,0.7)] ml-0.5">Canvas</span>
+            <span className="text-white">Tap</span>
+            <span className="text-emerald-400 ml-0.5">Canvas</span>
           </h1>
           <p className="text-[10px] sm:text-xs tracking-[0.28em] text-slate-400 uppercase font-semibold mt-1 opacity-90">
             Turn Any Surface Into A Touch Interface
